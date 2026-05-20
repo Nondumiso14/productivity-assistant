@@ -1,0 +1,9 @@
+psycopg2-binary
+sqlalchemy
+passlib[bcrypt]
+python-jose[cryptography]
+python-multipart
+openai-agents
+fastapi
+uvicorn
+python-dotenv

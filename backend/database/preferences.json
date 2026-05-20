@@ -1,0 +1,69 @@
+{
+  "Nondumiso": {
+    "diet": "vegetarian",
+    "city": "Durban",
+    "name": "Nondumiso",
+    "course": "Computer Science",
+    "university": "UKZN",
+    "hobby": "coding",
+    "age": "21 years old",
+    "job": "intern developer"
+  },
+  "Qinani": {},
+  "Ann": {
+    "diet": "vegan",
+    "city": "Johannesburg"
+  },
+  "Mary": {
+    "name": "Mary",
+    "diet": "vegan",
+    "course": "Data Science at TUT",
+    "year": "third year",
+    "hobby": "reading",
+    "job": "junior developer",
+    "age": "24"
+  },
+  "Andile": {
+    "name": "Andile",
+    "diet": "meat eater",
+    "city": "Cape Town",
+    "course": "Computer Science",
+    "year_of_study": "second year",
+    "university": "UCT",
+    "hobby": "coding",
+    "job": "intern developer",
+    "age": "21"
+  },
+  "Nondu": {
+    "name": "Nondu",
+    "course": "Computer Science",
+    "university": "UJ",
+    "city": "Johannesburg",
+    "hobby": "gaming"
+  },
+  "Miso": {
+    "name": "Nondumiso",
+    "course": "Computer Science",
+    "city": "Durban",
+    "university": "UKZN",
+    "hobby": "coding",
+    "age": "21 years old",
+    "job": "intern developer"
+  },
+  "Andiswa": {
+    "name": "Andiswa",
+    "study_program": "Computer Science",
+    "programming_language": "Python",
+    "learning_goal": "become an AI engineer",
+    "learning_weakness": "algorithms and data structures",
+    "interest": "machine learning and AI"
+  },
+  "Rose": {
+    "name": "Rose",
+    "program": "Software Engineering",
+    "programming_language": "JavaScript",
+    "learning_goal": "Become a full stack developer",
+    "weakness": "databases and SQL",
+    "learning_interest": "web development and React"
+  }
+}
