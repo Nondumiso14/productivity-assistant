@@ -10,8 +10,6 @@ from backend.context.user_context import UserContext
 
 # ============================================================
 # TOOL 1: save_preference
-# Saves any fact the user shares about themselves.
-# The agent calls this automatically when it learns something.
 # ============================================================
 @function_tool
 def save_preference(ctx: RunContextWrapper[UserContext], key: str, value: str) -> str:
@@ -19,10 +17,8 @@ def save_preference(ctx: RunContextWrapper[UserContext], key: str, value: str) -
     personal information such as their name, learning goals, programming
     language, weaknesses, study interests, cohort, or anything else."""
 
-    # Save to the general preferences dictionary
     ctx.context.preferences[key] = value
 
-    # Also update specific study fields if relevant
     key_lower = key.lower()
     if "goal" in key_lower:
         ctx.context.learning_goals = value
@@ -39,8 +35,6 @@ def save_preference(ctx: RunContextWrapper[UserContext], key: str, value: str) -
 
 # ============================================================
 # TOOL 2: recall_user_facts
-# Returns everything saved about the user.
-# The agent calls this when asked "what do you know about me?"
 # ============================================================
 @function_tool
 def recall_user_facts(ctx: RunContextWrapper[UserContext]) -> str:
@@ -69,15 +63,11 @@ def recall_user_facts(ctx: RunContextWrapper[UserContext]) -> str:
     return facts
 
 # ============================================================
-# TOOL 3: get_standard_study_support
-# Returns a basic study plan for FREE users.
-# Includes a gentle message encouraging them to upgrade.
+# HELPER: standard_study_plan
+# NOT a tool — just a helper function called by other tools
+# No @function_tool decorator here
 # ============================================================
-@function_tool
-def get_standard_study_support(ctx: RunContextWrapper[UserContext]) -> str:
-    """Provide basic study support for all users."""
-    user = ctx.context
-
+def standard_study_plan(user) -> str:
     language = user.programming_language or "your chosen language"
     goals = user.learning_goals or "your learning goals"
 
@@ -106,20 +96,11 @@ def get_standard_study_support(ctx: RunContextWrapper[UserContext]) -> str:
     )
 
 # ============================================================
-# TOOL 4: get_advanced_study_support
-# Returns a detailed premium study plan.
-# Only available to premium users.
-# Follows the Lesson Study Plan format from the image.
+# HELPER: advanced_study_plan
+# NOT a tool — just a helper function called by other tools
+# No @function_tool decorator here
 # ============================================================
-@function_tool
-def get_advanced_study_support(ctx: RunContextWrapper[UserContext]) -> str:
-    """Provide advanced study support only for premium users."""
-
-    # Check premium status
-    if ctx.context.is_premium is not True:
-        return get_standard_study_support(ctx)
-
-    user = ctx.context
+def advanced_study_plan(user) -> str:
     language = user.programming_language or "Python"
     goals = user.learning_goals or "become a professional developer"
     weaknesses = user.weaknesses or "general programming concepts"
@@ -195,12 +176,28 @@ def get_advanced_study_support(ctx: RunContextWrapper[UserContext]) -> str:
     )
 
 # ============================================================
-# TOOL 5: generate_study_plan
-# Alias that calls the correct plan based on premium status
+# TOOL 3: get_advanced_study_support
+# This IS a tool — has @function_tool decorator
+# Calls the helper functions above
+# ============================================================
+@function_tool
+def get_advanced_study_support(ctx: RunContextWrapper[UserContext]) -> str:
+    """Provide advanced study support only for premium users."""
+    print(f"DEBUG — is_premium: {ctx.context.is_premium}")
+    if ctx.context.is_premium is not True:
+        return standard_study_plan(ctx.context)
+    return advanced_study_plan(ctx.context)
+
+# ============================================================
+# TOOL 4: generate_study_plan
+# This IS a tool — has @function_tool decorator
+# Main entry point for all study plan requests
 # ============================================================
 @function_tool
 def generate_study_plan(ctx: RunContextWrapper[UserContext]) -> str:
-    """Generate a study plan. Premium users get advanced plans."""
+    """Generate a study plan. Premium users get advanced plans,
+    free users get a basic plan with upgrade information."""
+    print(f"DEBUG generate_study_plan — is_premium: {ctx.context.is_premium}")
     if ctx.context.is_premium is not True:
-        return get_standard_study_support(ctx)
-    return get_advanced_study_support(ctx)
+        return standard_study_plan(ctx.context)
+    return advanced_study_plan(ctx.context)

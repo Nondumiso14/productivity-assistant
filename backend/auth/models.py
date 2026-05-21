@@ -51,7 +51,7 @@ class User(Base):
     # Automatically checks if user should be premium
     # based on how long they have been registered
     # Premium = registered for more than 7 days
-    # For demo purposes we can also manually set is_premium=True
+    
     # ============================================================
     def check_premium(self):
         days_registered = (datetime.utcnow() - self.created_at).days

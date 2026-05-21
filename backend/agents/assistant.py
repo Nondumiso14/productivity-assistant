@@ -9,11 +9,16 @@ from backend.agents.study_coach import build_study_coach
 from backend.context.user_context import UserContext
 import json
 
-def build_agent(saved_preferences: dict = {} ,  is_premium: bool = False) -> Agent:
+def build_agent(saved_preferences: dict = {}, is_premium: bool = False) -> Agent:
 
     # Build the Study Coach Agent
     study_coach = build_study_coach()
-    premium_status = "PREMIUM USER — has full access to all features including advanced study plans" if is_premium else "FREE USER — does not have access to premium features"
+
+    premium_status = (
+        "PREMIUM USER — has full access to all features including advanced study plans"
+        if is_premium
+        else "FREE USER — does not have access to premium features"
+    )
 
     dynamic_instructions = (
         f"You are a Personal Productivity Assistant for vac work students. "
@@ -30,9 +35,15 @@ def build_agent(saved_preferences: dict = {} ,  is_premium: bool = False) -> Age
         f"When the user asks what you know about them or asks you to recall facts, "
         f"call recall_user_facts to retrieve everything saved. "
         f"STUDY SUPPORT RULES: "
-        f"When the user asks for a study plan, advanced study support, "
-        f"learning guidance or anything study related — "
-        f"hand off to the Study Coach Agent immediately. "
+        f"When the user asks for ANY kind of study plan — basic or advanced — "
+        f"you MUST call the generate_study_plan tool immediately. "
+        f"Do NOT write a study plan manually. "
+        f"Do NOT summarise or rewrite the tool output. "
+        f"Display the tool result EXACTLY as returned — word for word. "
+        f"Do NOT ask for more information before calling the tool. "
+        f"ALWAYS call generate_study_plan first — it will handle everything. "
+        f"If the user is PREMIUM — generate_study_plan returns a full detailed plan. "
+        f"If the user is FREE — generate_study_plan returns a basic plan with upgrade info. "
         f"You already know this about the user: {json.dumps(saved_preferences)}. "
         f"Use this to personalise every response. "
         f"Always greet the user by name if you know it. "

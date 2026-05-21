@@ -65,5 +65,18 @@
     "learning_goal": "Become a full stack developer",
     "weakness": "databases and SQL",
     "learning_interest": "web development and React"
+  },
+  "Mbali": {
+    "name": "Mbali",
+    "programming_language": "Python",
+    "goal": "Become a data scientist",
+    "weakness": "machine learning concepts",
+    "interest": "AI and deep learning"
+  },
+  "Thabo": {
+    "name": "Thabo",
+    "programming_language": "JavaScript",
+    "weaknesses": "CSS and responsive design",
+    "goal": "become a frontend developer"
   }
 }

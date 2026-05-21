@@ -91,7 +91,7 @@ async def login(request: LoginRequest, db: Session = Depends(get_db)):
 # Makes a user premium — useful for demos
 # Example: POST /auth/make-premium?username=Rose
 # ============================================================
-@app.post("/auth/make-premium")
+@app.get("/auth/make-premium")
 async def make_premium(username: str, db: Session = Depends(get_db)):
     """Make a user premium — for demo purposes."""
     success = make_user_premium(db, username)
