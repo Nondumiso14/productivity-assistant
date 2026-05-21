@@ -1,60 +1,113 @@
 # ============================================================
-# USER MODEL
-# This file defines what a User looks like in the database.
-# Think of this like designing a form with specific fields.
-# Each field becomes a column in the PostgreSQL users table.
+# DATABASE MODELS
+# Defines all our database tables.
+# SQLAlchemy converts these Python classes into PostgreSQL tables.
 # ============================================================
 
-from sqlalchemy import Column, String, Boolean, DateTime
+from sqlalchemy import Column, String, Boolean, DateTime, Text, ForeignKey
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import relationship
 from backend.database.connection import Base
 from datetime import datetime
 import uuid
 
+# ============================================================
+# USER MODEL
+# Stores user accounts — login, premium status, cohort
+# ============================================================
 class User(Base):
-    # This tells SQLAlchemy what to call the table in PostgreSQL
     __tablename__ = "users"
 
-    # Unique ID for each user — automatically generated
-    # UUID is a special type of ID that is almost impossible to guess
-    # Example: "550e8400-e29b-41d4-a716-446655440000"
-    id = Column(
-        UUID(as_uuid=True),
-        primary_key=True,
-        default=uuid.uuid4,
-        index=True
-    )
-
-    # Username — must be unique, no two users can have the same one
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
     username = Column(String, unique=True, index=True, nullable=False)
-
-    # Password stored as a hash — NEVER store plain passwords
-    # A hash is a scrambled version of the password
-    # Example: "mypassword" becomes "$2b$12$abc123xyz..."
     hashed_password = Column(String, nullable=False)
-
-    # When the user registered
-    # This is used for our time-based premium system
     created_at = Column(DateTime, default=datetime.utcnow)
-
-    # Whether the user is premium or not
-    # This gets automatically calculated based on created_at
-    # But we store it so we can also manually set it for demos
     is_premium = Column(Boolean, default=False)
-
-    # Cohort or program the student is in
-    # Example: "WIL 2025, Computer Science"
     cohort = Column(String, default="")
 
-    # ============================================================
-    # check_premium method
-    # Automatically checks if user should be premium
-    # based on how long they have been registered
-    # Premium = registered for more than 7 days
-    
-    # ============================================================
+    # Relationships — one user has many chats and goals
+    chats = relationship("Chat", back_populates="user", cascade="all, delete-orphan")
+    goals = relationship("LearningGoal", back_populates="user", cascade="all, delete-orphan")
+
     def check_premium(self):
         days_registered = (datetime.utcnow() - self.created_at).days
         if days_registered >= 7:
             self.is_premium = True
         return self.is_premium
+
+# ============================================================
+# CHAT MODEL
+# Each chat session the user starts.
+# Think of it like a conversation thread.
+# ============================================================
+class Chat(Base):
+    __tablename__ = "chats"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+
+    # Links this chat to a specific user
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+
+    # Title is generated from the first message
+    # Example: "My name is Mbali and I use Python"
+    title = Column(String, default="New Chat")
+
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    # Relationships
+    user = relationship("User", back_populates="chats")
+    messages = relationship("Message", back_populates="chat", cascade="all, delete-orphan", order_by="Message.created_at")
+
+# ============================================================
+# MESSAGE MODEL
+# Each individual message inside a chat.
+# role = "user" or "assistant"
+# ============================================================
+class Message(Base):
+    __tablename__ = "messages"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+
+    # Links this message to a specific chat
+    chat_id = Column(UUID(as_uuid=True), ForeignKey("chats.id"), nullable=False)
+
+    # Who sent the message — "user" or "assistant"
+    role = Column(String, nullable=False)
+
+    # The actual message text
+    content = Column(Text, nullable=False)
+
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    # Relationship
+    chat = relationship("Chat", back_populates="messages")
+
+# ============================================================
+# LEARNING GOAL MODEL
+# Stores multiple learning goals per user.
+# Each goal can be marked complete.
+# ============================================================
+class LearningGoal(Base):
+    __tablename__ = "learning_goals"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+
+    # Links this goal to a specific user
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+
+    # The goal text
+    # Example: "Become a data scientist"
+    goal = Column(String, nullable=False)
+
+    # Category helps the agent contextualise
+    # Examples: "career", "language", "project", "skill"
+    category = Column(String, default="general")
+
+    # Whether the goal has been achieved
+    is_completed = Column(Boolean, default=False)
+
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    # Relationship
+    user = relationship("User", back_populates="goals")

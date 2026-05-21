@@ -9,7 +9,7 @@
     id="chat-scroll"
     ref="chatScroll"
     class="flex-1 overflow-y-auto flex flex-col gap-4"
-    style="padding:20px; background:#0a0a0a;"
+   style="padding:20px; background:#f8fafc;"
   >
     <!--
       v-for loops through the messages array

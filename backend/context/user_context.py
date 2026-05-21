@@ -1,12 +1,20 @@
 # ============================================================
 # USER CONTEXT
-# This is the ID card passed to the agent before each request.
-# It tells the agent who is talking and what they are allowed.
-# The premium status now comes from the database automatically.
+# The ID card passed to the agent before every request.
+# Now includes multiple learning goals for better personalisation.
 # ============================================================
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import List
+
+@dataclass
+class GoalItem:
+    """Represents a single learning goal"""
+    id: str
+    goal: str
+    category: str
+    is_completed: bool
 
 @dataclass
 class UserContext:
@@ -14,26 +22,22 @@ class UserContext:
     user_id: str
     is_premium: bool
 
-    # General saved preferences — any key value pairs
+    # General saved preferences
     preferences: dict = field(default_factory=dict)
 
-    # Study specific fields — used by Study Coach Agent
-    learning_goals: str = ""
+    # Study specific fields
     programming_language: str = ""
     weaknesses: str = ""
     study_interests: str = ""
     cohort: str = ""
 
-    # When the user registered — used for premium calculation
+    # Multiple learning goals — replaces single learning_goals string
+    # Each goal is a GoalItem with id, text, category and completion status
+    goals: List[GoalItem] = field(default_factory=list)
+
+    # When the user registered
     created_at: datetime = None
 
-    # ============================================================
-    # calculate_premium method
-    # Automatically checks if user should be premium
-    # based on how many days they have been registered
-    # Premium threshold = 7 days
-    # For demo: manually set is_premium=True in database
-    # ============================================================
     def calculate_premium(self) -> bool:
         if self.created_at is None:
             return self.is_premium
@@ -41,3 +45,26 @@ class UserContext:
         if days >= 7:
             self.is_premium = True
         return self.is_premium
+
+    def get_active_goals(self) -> List[GoalItem]:
+        """Returns only incomplete goals"""
+        return [g for g in self.goals if not g.is_completed]
+
+    def get_goals_summary(self) -> str:
+        """Returns a formatted summary of all goals for the agent"""
+        if not self.goals:
+            return "No learning goals set yet."
+
+        active = [g for g in self.goals if not g.is_completed]
+        completed = [g for g in self.goals if g.is_completed]
+
+        summary = ""
+        if active:
+            summary += "Active goals:\n"
+            for g in active:
+                summary += f"  - [{g.category}] {g.goal}\n"
+        if completed:
+            summary += "Completed goals:\n"
+            for g in completed:
+                summary += f"  - ✓ {g.goal}\n"
+        return summary

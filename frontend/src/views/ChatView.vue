@@ -1,70 +1,44 @@
 <!--
   CHATVIEW.VUE
-  The main chat page.
-  This is the most complex component — it manages:
-  - Sending and receiving messages
-  - Updating the user store with preferences
-  - Coordinating between Sidebar and ChatBox components
+  Main chat page — updated to light mode matching login page.
 -->
 <template>
-  <div class="flex h-screen overflow-hidden" style="background:#0a0a0a;">
+  <div class="chat-layout">
 
-    <!--
-      Sidebar component.
-      @new-chat listens for the new-chat event from Sidebar.
-      When it fires, clearChat() runs.
-    -->
-    <Sidebar @new-chat="clearChat" />
+    <Sidebar
+      @new-chat="startNewChat"
+      @load-chat="loadChat"
+    />
 
-    <!-- Main chat area -->
-    <div class="flex flex-col flex-1 overflow-hidden">
+    <div class="chat-main">
 
       <!-- Header -->
-      <div
-        class="flex items-center gap-3"
-        style="background:#0d0d0d; border-bottom:1px solid #1f2937;
-          padding:14px 20px;"
-      >
-        <div style="width:8px; height:8px; border-radius:50%;
-          background:#22c55e;"></div>
-        <div>
-          <p style="color:#fff; font-size:14px; font-weight:500;">
-            Productivity Assistant
-          </p>
-          <p style="color:#4b5563; font-size:12px;">
-            Online — ready to help you study
-          </p>
+      <div class="chat-header">
+        <div class="header-left">
+          <div class="online-dot"></div>
+          <div>
+            <p class="header-title">Study Assistant</p>
+            <p class="header-sub">Online — ready to help you study</p>
+          </div>
         </div>
       </div>
 
-      <!--
-        ChatBox component.
-        :messages passes our messages array into ChatBox as a prop.
-      -->
+      <!-- Messages -->
       <ChatBox :messages="messages" />
 
-      <!-- Input area -->
-      <div
-        class="flex gap-3"
-        style="background:#0d0d0d; border-top:1px solid #1f2937;
-          padding:14px 20px;"
-      >
+      <!-- Input -->
+      <div class="chat-footer">
         <input
           v-model="userInput"
           type="text"
           placeholder="Ask me anything about your studies..."
-          class="flex-1 text-sm focus:outline-none rounded-lg px-4 py-3"
-          style="background:#111; border:1px solid #1f2937; color:#22c55e;"
+          class="chat-input"
           @keyup.enter="sendMessage"
-          @focus="$event.target.style.borderColor = '#22c55e'"
-          @blur="$event.target.style.borderColor = '#1f2937'"
         />
         <button
           @click="sendMessage"
           :disabled="loading"
-          class="rounded-lg px-6 py-3 text-sm font-semibold transition"
-          style="background:#22c55e; color:#0a0a0a; border:none;
-            cursor:pointer;"
+          class="send-btn"
         >
           {{ loading ? '...' : 'Send' }}
         </button>
@@ -75,63 +49,98 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/userStore'
-import { sendMessage as sendToBackend } from '../services/api'
+import {
+  sendMessage as sendToBackend,
+  getChats,
+  getChatMessages,
+  getGoals
+} from '../services/api'
 import Sidebar from '../components/Sidebar.vue'
 import ChatBox from '../components/ChatBox.vue'
 
 const router = useRouter()
-const userStore = useUserStore()
+const store = useUserStore()
 
-// Reactive state
 const userInput = ref('')
 const loading = ref(false)
-
-/*
-  messages — reactive array of all chat messages.
-  Each message has a type ('user', 'agent', 'typing')
-  and text content.
-
-  Vue watches this array — when we push a new message,
-  the ChatBox component updates automatically.
-  No manual DOM manipulation needed!
-*/
 const messages = ref([])
+const currentChatId = ref(null)
 
-// ── Send message ──────────────────────────────────────────
+onMounted(async () => {
+  if (!store.token) {
+    router.push('/')
+    return
+  }
+  try {
+    const [chats, goals] = await Promise.all([
+      getChats(store.token),
+      getGoals(store.token)
+    ])
+    store.setChats(chats)
+    store.setGoals(goals)
+  } catch (err) {
+    console.error('Failed to load data:', err)
+  }
+})
+
+function startNewChat() {
+  messages.value = []
+  currentChatId.value = null
+  store.setCurrentChat(null)
+}
+
+async function loadChat(chatId) {
+  try {
+    loading.value = true
+    const chatMessages = await getChatMessages(chatId, store.token)
+    messages.value = chatMessages.map(m => ({
+      type: m.role === 'user' ? 'user' : 'agent',
+      text: m.content
+    }))
+    currentChatId.value = chatId
+    store.setCurrentChat(chatId)
+  } catch (err) {
+    console.error('Failed to load chat:', err)
+  } finally {
+    loading.value = false
+  }
+}
+
 async function sendMessage() {
   const message = userInput.value.trim()
   if (!message || loading.value) return
 
-  // Add user message to the array
   messages.value.push({ type: 'user', text: message })
   userInput.value = ''
   loading.value = true
-
-  // Add typing indicator
   messages.value.push({ type: 'typing', text: '' })
 
   try {
-    // Send to backend
-    const response = await sendToBackend(message, userStore.token)
+    const response = await sendToBackend(message, store.token, currentChatId.value)
 
-    // Remove typing indicator
     messages.value = messages.value.filter(m => m.type !== 'typing')
+    messages.value.push({ type: 'agent', text: response.response })
 
-    // Add agent response
-    messages.value.push({ type: 'agent', text: response })
+    if (!currentChatId.value) {
+      currentChatId.value = response.chat_id
+      store.setCurrentChat(response.chat_id)
+      const chats = await getChats(store.token)
+      store.setChats(chats)
+    }
 
-    // Detect and save preferences from the message
+    const goals = await getGoals(store.token)
+    store.setGoals(goals)
+
     detectPreferences(message)
 
   } catch (err) {
     messages.value = messages.value.filter(m => m.type !== 'typing')
 
-    // If session expired — logout and redirect
     if (err.message === 'SESSION_EXPIRED') {
-      userStore.logout()
+      store.logout()
       router.push('/')
       return
     }
@@ -145,74 +154,132 @@ async function sendMessage() {
   }
 }
 
-// ── Detect preferences from user message ─────────────────
-/*
-  This scans the user message for keywords and
-  updates the Pinia store with any preferences found.
-  The Sidebar component automatically re-renders
-  because it reads directly from the store.
-*/
 function detectPreferences(message) {
   const lower = message.toLowerCase()
 
-  // Name
-  const nameMatch = message.match(/my name is (\w+)/i)
-  if (nameMatch) userStore.updatePreference('name', nameMatch[1])
+  if (lower.includes('python')) store.updatePreference('programming language', 'Python')
+  if (lower.includes('javascript')) store.updatePreference('programming language', 'JavaScript')
+  if (lower.includes('java') && !lower.includes('javascript')) store.updatePreference('programming language', 'Java')
+  if (lower.includes('typescript')) store.updatePreference('programming language', 'TypeScript')
 
-  // Programming language
-  if (lower.includes('python'))
-    userStore.updatePreference('programming language', 'Python')
-  if (lower.includes('javascript'))
-    userStore.updatePreference('programming language', 'JavaScript')
-  if (lower.includes('java') && !lower.includes('javascript'))
-    userStore.updatePreference('programming language', 'Java')
-  if (lower.includes('c#'))
-    userStore.updatePreference('programming language', 'C#')
-  if (lower.includes('typescript'))
-    userStore.updatePreference('programming language', 'TypeScript')
+  const langMatch = message.match(/(?:i use|i prefer|i code in)\s+([A-Za-z]+)/i)
+  if (langMatch) store.updatePreference('programming language', langMatch[1])
 
-  const langMatch = message.match(
-    /(?:i use|i prefer|i code in)\s+([A-Za-z]+)/i
-  )
-  if (langMatch)
-    userStore.updatePreference('programming language', langMatch[1])
+  const weakMatch = message.match(/(?:i struggle with|my weakness is)\s+([A-Za-z\s]+?)(?:\.|,|$)/i)
+  if (weakMatch) store.updatePreference('weakness', weakMatch[1].trim())
 
-  // Learning goals
-  const goalMatch = message.match(
-    /(?:my goal is|i want to become|i am learning)\s+([A-Za-z\s]+?)(?:\.|,|$)/i
-  )
-  if (goalMatch)
-    userStore.updatePreference('learning goal', goalMatch[1].trim())
-
-  // Weaknesses
-  const weakMatch = message.match(
-    /(?:i struggle with|my weakness is|i find.*hard)\s+([A-Za-z\s]+?)(?:\.|,|$)/i
-  )
-  if (weakMatch)
-    userStore.updatePreference('weakness', weakMatch[1].trim())
-
-  // Study interests
-  const interestMatch = message.match(
-    /(?:i am interested in|i enjoy studying)\s+([A-Za-z\s]+?)(?:\.|,|$)/i
-  )
-  if (interestMatch)
-    userStore.updatePreference('study interest', interestMatch[1].trim())
-
-  // University
   const uniMatch = message.match(/(?:at|from)\s+([A-Z]{2,})/)
-  if (uniMatch)
-    userStore.updatePreference('university', uniMatch[1])
-
-  // Year of study
-  const yearMatch = message.match(
-    /(?:in my)\s+(first|second|third|fourth)\s+year/i
-  )
-  if (yearMatch)
-    userStore.updatePreference('year of study', yearMatch[1])
-}
-
-// ── Clear chat ────────────────────────────────────────────
-function clearChat() {
-  messages.value = []
+  if (uniMatch) store.updatePreference('university', uniMatch[1])
 }
 </script>
+
+<style scoped>
+/* ── Layout ─────────────────────────────────────────────── */
+.chat-layout {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+  background: #f8fafc;
+}
+
+.chat-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Header ─────────────────────────────────────────────── */
+.chat-header {
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.online-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #16a34a;
+}
+
+.header-title {
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 500;
+  margin: 0;
+}
+
+.header-sub {
+  color: #64748b;
+  font-size: 12px;
+  margin: 0;
+}
+
+/* ── Chat messages area ──────────────────────────────────── */
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+  background: #f8fafc;
+}
+
+/* ── Footer / Input area ─────────────────────────────────── */
+.chat-footer {
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  padding: 14px 20px;
+  display: flex;
+  gap: 10px;
+}
+
+.chat-input {
+  flex: 1;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.chat-input:focus {
+  border-color: #16a34a;
+}
+
+.chat-input::placeholder {
+  color: #94a3b8;
+}
+
+.send-btn {
+  background: #16a34a;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.send-btn:hover {
+  background: #15803d;
+}
+
+.send-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+</style>

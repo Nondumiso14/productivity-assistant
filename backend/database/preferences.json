@@ -78,5 +78,20 @@
     "programming_language": "JavaScript",
     "weaknesses": "CSS and responsive design",
     "goal": "become a frontend developer"
+  },
+  "Lee": {
+    "name": "Lee",
+    "study_goal": "Fullstack Software Developer",
+    "study_interest": "AI Engineer",
+    "study_field": "Software Development"
+  },
+  "Ethen": {
+    "name": "Ethen",
+    "study_field": "Data science",
+    "career_interest": "software engineering",
+    "user_level": "beginner"
+  },
+  "Sam": {
+    "name": "Sam"
   }
 }
